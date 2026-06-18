@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>登录 - Web Terminal</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: linear-gradient(135deg, #0a0e14 0%, #1a1e2a 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Fira Code', monospace;
+    }
+    .login-container {
+      width: 400px;
+      background: #1a1e2a;
+      border-radius: 20px;
+      border: 1px solid #2a313c;
+      padding: 40px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+    }
+    .logo {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    .logo h1 {
+      color: #61afef;
+      font-size: 1.8rem;
+    }
+    .logo p {
+      color: #5c6370;
+      font-size: 0.8rem;
+      margin-top: 5px;
+    }
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-group label {
+      display: block;
+      color: #abb2bf;
+      font-size: 0.75rem;
+      margin-bottom: 8px;
+    }
+    .form-group input {
+      width: 100%;
+      background: #0c1018;
+      border: 1px solid #2a313c;
+      color: #dcdfe4;
+      padding: 12px 15px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 0.9rem;
+    }
+    .form-group input:focus {
+      outline: none;
+      border-color: #61afef;
+    }
+    .login-btn {
+      width: 100%;
+      background: #61afef;
+      border: none;
+      color: white;
+      padding: 12px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 1rem;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    .login-btn:hover {
+      background: #4a95d6;
+    }
+    .error-msg {
+      background: #e06c75;
+      color: white;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+    .info {
+      text-align: center;
+      margin-top: 20px;
+      color: #5c6370;
+      font-size: 0.7rem;
+    }
+  </style>
+</head>
+<body>
+<div class="login-container">
+  <div class="logo">
+    <h1>⚡ Web Terminal</h1>
+    <p>请输入用户名和密码登录</p>
+  </div>
+
+  <div id="errorMsg" style="display: none;" class="error-msg"></div>
+
+  <div class="form-group">
+    <label>用户名</label>
+    <input type="text" id="username" placeholder="admin" value="admin">
+  </div>
+  <div class="form-group">
+    <label>密码</label>
+    <input type="password" id="password" placeholder="密码" value="admin123">
+  </div>
+  <button class="login-btn" onclick="doLogin()">登 录</button>
+  <div class="info">
+    <i class="fas fa-info-circle"></i> 默认账号: admin / admin123
+  </div>
+</div>
+
+<script>
+  function getContextPath() {
+    var path = window.location.pathname;
+    var match = path.match(/^\/[^\/]*/);
+    return match ? match[0] : '';
+  }
+  var CTX = getContextPath();
+
+  async function doLogin() {
+    var username = document.getElementById('username').value.trim();
+    var password = document.getElementById('password').value;
+
+    if (!username || !password) {
+      showError('请输入用户名和密码');
+      return;
+    }
+
+    try {
+      var response = await fetch(CTX + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'username=' + encodeURIComponent(username) + '&password=' + encodeURIComponent(password)
+      });
+
+      var result = await response.json();
+
+      if (result.success) {
+        window.location.href = CTX + '/';
+      } else {
+        showError(result.message);
+      }
+    } catch (error) {
+      showError('登录失败: ' + error.message);
+    }
+  }
+
+  function showError(msg) {
+    var errorDiv = document.getElementById('errorMsg');
+    errorDiv.innerHTML = msg;
+    errorDiv.style.display = 'block';
+    setTimeout(function() {
+      errorDiv.style.display = 'none';
+    }, 3000);
+  }
+
+  // 按回车登录
+  document.getElementById('password').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') doLogin();
+  });
+</script>
+</body>
+</html>

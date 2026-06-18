@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文件服务器 - Web File Manager</title>
+<!--    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">-->
+    <link rel="stylesheet" th:href="@{/css/all.min.css}">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #0a0e14 0%, #1a1e2a 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', 'Fira Code', monospace;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #1a1e2a;
+            border-radius: 20px;
+            border: 1px solid #2a313c;
+            overflow: hidden;
+        }
+        .header {
+            background: #11151c;
+            padding: 15px 25px;
+            border-bottom: 1px solid #2a313c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+        .logo {
+            color: #61afef;
+            font-size: 1.3rem;
+            font-weight: bold;
+        }
+        .back-btn {
+            background: #2c313a;
+            color: #dcdfe4;
+            border: none;
+            padding: 6px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 0.85rem;
+        }
+        .back-btn:hover {
+            background: #3e4455;
+        }
+        .toolbar {
+            padding: 15px 25px;
+            background: #0c1018;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #2a313c;
+        }
+        .toolbar button {
+            background: #2c313a;
+            border: none;
+            color: #dcdfe4;
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .toolbar button:hover {
+            background: #3e4455;
+        }
+        .toolbar button.danger {
+            background: #e06c75;
+            color: #fff;
+        }
+        .toolbar button.danger:hover {
+            background: #c05a67;
+        }
+        .toolbar button.success {
+            background: #5fba7a;
+            color: #fff;
+        }
+        .path-bar {
+            padding: 12px 25px;
+            background: #11151c;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            border-bottom: 1px solid #2a313c;
+        }
+        .path-label {
+            color: #abb2bf;
+        }
+        .current-path {
+            color: #61afef;
+            word-break: break-all;
+        }
+        .file-list {
+            padding: 20px 25px;
+            min-height: 400px;
+        }
+        .file-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            margin: 5px 0;
+            background: #0c1018;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .file-item:hover {
+            background: #1a1e2a;
+            border-color: #2a313c;
+        }
+        .file-item.selected {
+            background: #2c313a;
+            border-color: #61afef;
+        }
+        .file-icon {
+            width: 40px;
+            font-size: 1.5rem;
+            margin-right: 15px;
+            text-align: center;
+        }
+        .file-name {
+            flex: 1;
+            color: #dcdfe4;
+            font-family: monospace;
+        }
+        .file-size {
+            width: 100px;
+            color: #abb2bf;
+            font-size: 0.8rem;
+            text-align: right;
+        }
+        .file-time {
+            width: 160px;
+            color: #5c6370;
+            font-size: 0.75rem;
+            text-align: right;
+        }
+        .file-actions {
+            width: 100px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .file-actions button {
+            background: none;
+            border: none;
+            color: #abb2bf;
+            cursor: pointer;
+            font-size: 0.9rem;
+            padding: 5px;
+        }
+        .file-actions button:hover {
+            color: #61afef;
+        }
+        .upload-area {
+            border: 2px dashed #2a313c;
+            border-radius: 12px;
+            padding: 30px;
+            text-align: center;
+            margin: 20px 25px;
+            background: #0c1018;
+            transition: all 0.2s;
+        }
+        .upload-area.drag-over {
+            border-color: #61afef;
+            background: #1a1e2a;
+        }
+        .upload-area input {
+            display: none;
+        }
+        .upload-label {
+            cursor: pointer;
+            color: #61afef;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: #1a1e2a;
+            border-radius: 16px;
+            padding: 30px;
+            min-width: 400px;
+            border: 1px solid #2a313c;
+        }
+        .modal-content h3 {
+            color: #61afef;
+            margin-bottom: 20px;
+        }
+        .modal-content input {
+            width: 100%;
+            background: #0c1018;
+            border: 1px solid #2a313c;
+            color: #dcdfe4;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-family: monospace;
+        }
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .modal-buttons button {
+            padding: 8px 20px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+        }
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #2c313a;
+            color: #dcdfe4;
+            padding: 12px 24px;
+            border-radius: 8px;
+            border-left: 3px solid #5fba7a;
+            z-index: 1001;
+            animation: slideIn 0.3s ease;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @media (max-width: 768px) {
+            .file-size, .file-time { display: none; }
+            .file-actions { width: 80px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo"><i class="fas fa-folder-open"></i> Web File Server</div>
+        <button onclick="goToHome()" class="back-btn"><i class="fas fa-home"></i> 返回首页</button>
+    </div>
+
+    <div class="toolbar">
+        <button id="uploadBtn" class="success"><i class="fas fa-upload"></i> 上传文件</button>
+        <button id="mkdirBtn"><i class="fas fa-folder-plus"></i> 新建目录</button>
+        <button id="refreshBtn"><i class="fas fa-sync-alt"></i> 刷新</button>
+        <button id="deleteBtn" class="danger"><i class="fas fa-trash"></i> 删除选中</button>
+        <button id="downloadBtn"><i class="fas fa-download"></i> 下载选中</button>
+        <button id="compressBtn"><i class="fas fa-file-archive"></i> 压缩选中</button>
+    </div>
+
+    <div class="path-bar">
+        <span class="path-label"><i class="fas fa-map-marker-alt"></i> 当前位置：</span>
+        <span class="current-path" id="currentPath">/</span>
+    </div>
+
+    <div class="upload-area" id="uploadArea">
+        <i class="fas fa-cloud-upload-alt" style="font-size: 2rem; color: #61afef;"></i>
+        <p>拖拽文件到此处上传，或 <label class="upload-label" id="manualUploadLabel">点击选择文件</label></p>
+        <input type="file" id="fileInput" multiple>
+        <input type="file" id="batchFileInput" multiple style="display:none">
+    </div>
+
+    <div class="file-list" id="fileList">
+        <!-- 文件列表将动态加载 -->
+        <div style="text-align: center; padding: 50px; color: #5c6370;">
+            <i class="fas fa-spinner fa-pulse"></i> 加载中...
+        </div>
+    </div>
+</div>
+
+<div id="renameModal" class="modal">
+    <div class="modal-content">
+        <h3>重命名</h3>
+        <input type="text" id="renameInput" placeholder="新名称">
+        <div class="modal-buttons">
+            <button onclick="closeModal('renameModal')">取消</button>
+            <button id="confirmRename" style="background: #61afef; color:#fff;">确认</button>
+        </div>
+    </div>
+</div>
+
+<div id="mkdirModal" class="modal">
+    <div class="modal-content">
+        <h3>新建目录</h3>
+        <input type="text" id="mkdirInput" placeholder="目录名称">
+        <div class="modal-buttons">
+            <button onclick="closeModal('mkdirModal')">取消</button>
+            <button id="confirmMkdir" style="background: #61afef; color:#fff;">创建</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentPath = "";
+    let selectedItems = new Set();
+    let fileListData = [];
+
+    // ========== 获取上下文路径（部署到外部Tomcat时自动适配） ==========
+    function getContextPath() {
+        var path = window.location.pathname;
+        var match = path.match(/^\/[^\/]*/);
+        return match ? match[0] : '';
+    }
+
+    var CTX = getContextPath();
+    function goToHome() {
+        window.location.href = CTX + '/';
+    }
+
+    function normalizeUiPath(path) {
+        if (!path || path === "/") {
+            return "";
+        }
+        let normalized = String(path).replace(/\\/g, "/").trim();
+        while (normalized.startsWith("/")) {
+            normalized = normalized.substring(1);
+        }
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length - 1);
+        }
+        return normalized;
+    }
+
+    function encodePathAttr(path) {
+        return encodeURIComponent(path || "");
+    }
+
+    function decodePathAttr(path) {
+        return decodeURIComponent(path || "");
+    }
+    // 初始化
+    async function loadFiles(path = "") {
+        const normalizedPath = normalizeUiPath(path);
+        showToast("加载中...", "info");
+        try {
+            const response = await fetch(CTX+`/api/file/list?path=${encodeURIComponent(normalizedPath)}`);
+            const result = await response.json();
+
+            if (result.success) {
+                fileListData = result.data || [];
+                currentPath = normalizeUiPath(result.currentPath);
+                renderFileList();
+                document.getElementById("currentPath").innerText = "/" + (currentPath || "");
+                selectedItems.clear();
+            } else {
+                renderLoadError(result.message || "文件列表加载失败");
+                showToast(result.message, "error");
+            }
+        } catch (error) {
+            renderLoadError("加载失败: " + error.message);
+            showToast("加载失败: " + error.message, "error");
+        }
+    }
+
+    function renderLoadError(message) {
+        document.getElementById("fileList").innerHTML =
+            '<div style="text-align: center; padding: 50px; color: #e06c75;">' +
+            '<i class="fas fa-exclamation-triangle"></i> ' + escapeHtml(message) +
+            '</div>';
+    }
+
+    // 渲染文件列表
+    function renderFileList() {
+        const container = document.getElementById("fileList");
+
+        if (!fileListData || fileListData.length === 0) {
+            container.innerHTML = '<div style="text-align: center; padding: 50px; color: #5c6370;">📁 目录为空</div>';
+            return;
+        }
+
+        let html = '';
+        // 返回上级目录
+        if (currentPath) {
+            html += `
+                <div class="file-item" onclick="navigateToParent()">
+                    <div class="file-icon"><i class="fas fa-level-up-alt"></i></div>
+                    <div class="file-name">..</div>
+                    <div class="file-size"></div>
+                    <div class="file-time"></div>
+                    <div class="file-actions"></div>
+                </div>
+            `;
+        }
+
+        for (const item of fileListData) {
+            const isSelected = selectedItems.has(item.path);
+            const icon = item.isDirectory ? '<i class="fas fa-folder" style="color: #e5c07b;"></i>' : getFileIcon(item.extension);
+            const encodedPath = encodePathAttr(item.path);
+            const safeName = escapeHtml(item.name);
+
+            html += `
+                <div class="file-item ${isSelected ? 'selected' : ''}" data-path="${encodedPath}" data-name="${safeName}" data-is-dir="${item.isDirectory}">
+                    <div class="file-icon">${icon}</div>
+                    <div class="file-name">${safeName}</div>
+                    <div class="file-size">${item.sizeFormatted || '-'}</div>
+                    <div class="file-time">${item.lastModified || ''}</div>
+                    <div class="file-actions">
+                        <button class="preview-btn" title="预览"><i class="fas fa-eye"></i></button>
+                        <button class="rename-btn" title="重命名"><i class="fas fa-edit"></i></button>
+                        <button class="download-btn" title="下载"><i class="fas fa-download"></i></button>
+                    </div>
+                </div>
+            `;
+        }
+
+        container.innerHTML = html;
+
+        // 绑定点击选中事件
+        document.querySelectorAll('.file-item').forEach(el => {
+            const path = decodePathAttr(el.dataset.path);
+            const name = el.dataset.name ? decodeHtml(el.dataset.name) : "";
+            const isDir = el.dataset.isDir === "true";
+            if (path) {
+                const nameEl = el.querySelector('.file-name');
+                if (nameEl) {
+                    nameEl.addEventListener('dblclick', (e) => {
+                        e.stopPropagation();
+                        openItem(path, isDir);
+                    });
+                }
+
+                const previewBtn = el.querySelector('.preview-btn');
+                if (previewBtn) {
+                    previewBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        previewFile(path);
+                    });
+                }
+
+                const renameBtn = el.querySelector('.rename-btn');
+                if (renameBtn) {
+                    renameBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        renameFile(path, name);
+                    });
+                }
+
+                const downloadBtn = el.querySelector('.download-btn');
+                if (downloadBtn) {
+                    downloadBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        downloadFile(path);
+                    });
+                }
+
+                el.addEventListener('click', (e) => {
+                    if (e.target.tagName !== 'BUTTON' && !e.target.closest('button')) {
+                        toggleSelect(path);
+                    }
+                });
+            }
+        });
+    }
+
+    function toggleSelect(path) {
+        if (selectedItems.has(path)) {
+            selectedItems.delete(path);
+        } else {
+            selectedItems.add(path);
+        }
+        renderFileList();
+    }
+
+    function navigateToParent() {
+        if (!currentPath) {
+            loadFiles("");
+            return;
+        }
+        const parentPath = currentPath.split("/").slice(0, -1).join("/");
+        loadFiles(parentPath);
+    }
+
+    function openItem(path, isDirectory) {
+        if (isDirectory) {
+            loadFiles(path);
+        } else {
+            downloadFile(path);
+        }
+    }
+
+    async function downloadFile(path) {
+        window.open(CTX+`/api/file/download?path=${encodeURIComponent(path)}`, '_blank');
+        showToast("开始下载", "success");
+    }
+
+    async function previewFile(path) {
+        window.open(CTX+`/api/file/preview?path=${encodeURIComponent(path)}`, '_blank');
+    }
+
+    async function renameFile(path, oldName) {
+        document.getElementById("renameInput").value = oldName;
+        document.getElementById("renameModal").style.display = "flex";
+
+        const confirmBtn = document.getElementById("confirmRename");
+        const newConfirm = confirmBtn.cloneNode(true);
+        confirmBtn.parentNode.replaceChild(newConfirm, confirmBtn);
+
+        newConfirm.onclick = async () => {
+            const newName = document.getElementById("renameInput").value.trim();
+            if (!newName) {
+                showToast("请输入新名称", "error");
+                return;
+            }
+
+            try {
+                const response = await fetch(CTX+`/api/file/rename?path=${encodeURIComponent(path)}&newName=${encodeURIComponent(newName)}`, {
+                    method: "PUT"
+                });
+                const result = await response.json();
+
+                if (result.success) {
+                    showToast("重命名成功", "success");
+                    loadFiles(currentPath);
+                    closeModal("renameModal");
+                } else {
+                    showToast(result.message, "error");
+                }
+            } catch (error) {
+                showToast("重命名失败: " + error.message, "error");
+            }
+        };
+    }
+
+    // 上传文件
+    async function uploadFiles(files, overwrite = false) {
+        const formData = new FormData();
+        for (let file of files) {
+            formData.append("files", file);
+        }
+        formData.append("path", currentPath);
+        formData.append("overwrite", overwrite);
+
+        try {
+            const response = await fetch(CTX+"/api/file/upload/batch", {
+                method: "POST",
+                body: formData
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                showToast(`上传成功，共 ${result.files.length} 个文件`, "success");
+                loadFiles(currentPath);
+            } else {
+                showToast(result.message, "error");
+            }
+        } catch (error) {
+            showToast("上传失败: " + error.message, "error");
+        }
+    }
+
+    // 删除选中
+    async function deleteSelected() {
+        if (selectedItems.size === 0) {
+            showToast("请先选择要删除的项目", "warning");
+            return;
+        }
+
+        if (!confirm(`确定要删除选中的 ${selectedItems.size} 个项目吗？此操作不可恢复！`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(CTX+"/api/file/delete/batch", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(Array.from(selectedItems))
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                showToast(result.message, "success");
+                selectedItems.clear();
+                loadFiles(currentPath);
+            } else {
+                showToast(result.message, "error");
+            }
+        } catch (error) {
+            showToast("删除失败: " + error.message, "error");
+        }
+    }
+
+    // 压缩选中
+    async function compressSelected() {
+        if (selectedItems.size === 0) {
+            showToast("请先选择要压缩的项目", "warning");
+            return;
+        }
+
+        const zipName = prompt("请输入压缩包名称（不含.zip）", "archive");
+        if (!zipName) return;
+
+        try {
+            const response = await fetch(CTX+"/api/file/compress", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    paths: Array.from(selectedItems),
+                    zipName: zipName + ".zip",
+                    targetPath: currentPath
+                })
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                showToast("压缩成功", "success");
+                selectedItems.clear();
+                loadFiles(currentPath);
+            } else {
+                showToast(result.message, "error");
+            }
+        } catch (error) {
+            showToast("压缩失败: " + error.message, "error");
+        }
+    }
+
+    // 新建目录
+    function showMkdirModal() {
+        document.getElementById("mkdirInput").value = "";
+        document.getElementById("mkdirModal").style.display = "flex";
+    }
+
+    async function createDirectory() {
+        const dirName = document.getElementById("mkdirInput").value.trim();
+        if (!dirName) {
+            showToast("请输入目录名称", "error");
+            return;
+        }
+
+        try {
+            const response = await fetch(CTX+`/api/file/mkdir?path=${encodeURIComponent(currentPath)}&dirName=${encodeURIComponent(dirName)}`, {
+                method: "POST"
+            });
+            const result = await response.json();
+
+            if (result.success) {
+                showToast("目录创建成功", "success");
+                loadFiles(currentPath);
+                closeModal("mkdirModal");
+            } else {
+                showToast(result.message, "error");
+            }
+        } catch (error) {
+            showToast("创建失败: " + error.message, "error");
+        }
+    }
+
+    // 工具函数
+    function getFileIcon(extension) {
+        const icons = {
+            'html': '<i class="fab fa-html5" style="color: #e44d26;"></i>',
+            'css': '<i class="fab fa-css3-alt" style="color: #264de4;"></i>',
+            'js': '<i class="fab fa-js" style="color: #f7df1e;"></i>',
+            'json': '<i class="fas fa-code" style="color: #abb2bf;"></i>',
+            'png': '<i class="fas fa-image" style="color: #5fba7a;"></i>',
+            'jpg': '<i class="fas fa-image" style="color: #5fba7a;"></i>',
+            'gif': '<i class="fas fa-image" style="color: #5fba7a;"></i>',
+            'pdf': '<i class="fas fa-file-pdf" style="color: #e06c75;"></i>',
+            'zip': '<i class="fas fa-file-archive" style="color: #e5c07b;"></i>',
+            'txt': '<i class="fas fa-file-alt" style="color: #abb2bf;"></i>'
+        };
+        return icons[extension] || '<i class="fas fa-file" style="color: #abb2bf;"></i>';
+    }
+
+    function showToast(message, type = "info") {
+        const toast = document.createElement("div");
+        toast.className = "toast";
+        toast.textContent = message;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+
+    function escapeHtml(value) {
+        return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function decodeHtml(value) {
+        const textarea = document.createElement("textarea");
+        textarea.innerHTML = value;
+        return textarea.value;
+    }
+
+    function closeModal(modalId) {
+        document.getElementById(modalId).style.display = "none";
+    }
+
+    // 拖拽上传
+    const uploadArea = document.getElementById("uploadArea");
+    uploadArea.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        uploadArea.classList.add("drag-over");
+    });
+    uploadArea.addEventListener("dragleave", () => {
+        uploadArea.classList.remove("drag-over");
+    });
+    uploadArea.addEventListener("drop", (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove("drag-over");
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length > 0) uploadFiles(files);
+    });
+
+    document.getElementById("manualUploadLabel").addEventListener("click", () => {
+        document.getElementById("batchFileInput").click();
+    });
+    document.getElementById("batchFileInput").addEventListener("change", (e) => {
+        if (e.target.files.length > 0) uploadFiles(Array.from(e.target.files));
+        e.target.value = "";
+    });
+
+    document.getElementById("uploadBtn").onclick = () => document.getElementById("batchFileInput").click();
+    document.getElementById("refreshBtn").onclick = () => loadFiles(currentPath);
+    document.getElementById("deleteBtn").onclick = deleteSelected;
+    document.getElementById("compressBtn").onclick = compressSelected;
+    document.getElementById("mkdirBtn").onclick = showMkdirModal;
+    document.getElementById("confirmMkdir").onclick = createDirectory;
+
+    // 加载
+    loadFiles();
+</script>
+</body>
+</html>

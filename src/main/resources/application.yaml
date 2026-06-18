@@ -1,0 +1,70 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /terminal
+  tomcat:
+    connection-timeout: 600000      # 连接超时：10分钟（毫秒）
+    keep-alive-timeout: 600000      # Keep-Alive超时：10分钟
+    max-keep-alive-requests: 200    # 最大保持连接请求数
+    threads:
+      max: 100                       # 最大线程数
+      min-spare: 10                  # 最小空闲线程数
+
+
+spring:
+  application:
+    name: terminal
+
+  datasource:
+    hikari:
+      minimum-idle: 5        # 最小空闲连接数
+      maximum-pool-size: 20  # 最大连接数
+      idle-timeout: 300000   # 空闲超时（毫秒）
+      connection-timeout: 30000  # 连接超时
+      max-lifetime: 1800000  # 连接最大生命周期
+
+
+  web:
+    resources:
+      static-locations: classpath:/static/
+      add-mappings: true
+
+
+  servlet:
+    multipart:
+      max-file-size: 1024MB
+      max-request-size: 1024MB
+      enabled: true
+
+  thymeleaf:
+    cache: true
+    prefix: classpath:/templates/
+    suffix: .html
+    mode: HTML
+    encoding: UTF-8
+
+# 用户配置
+auth:
+  username: admin
+  password: BJCM@2024!
+  session-timeout: 3600 # Session 超时时间（秒），默认1小时
+
+# SFTP 配置（所有参数都可配置）
+sftp:
+  chunk-size: 2097152                    # 2MB = 2 * 1024 * 1024
+  connection-timeout: 60000              # 连接超时：60秒，连接 SSH 服务器时，60秒内没响应就超时失败
+  keep-alive-interval: 30                # 保活心跳：30秒，每 30 秒发送一次心跳包，保持连接活跃
+  keep-alive-count-max: 10               # 最大失败次数：10次，连续 10 次心跳失败（300秒 = 5分钟）后断开连接
+  temp-dir: ${java.io.tmpdir}/sftp_temp  # 临时目录
+
+# 文件存储配置
+file:
+  storage:
+    path: /  # 文件存储根目录
+log:
+  viewer:
+    base-path: /var/log  # 日志文件根目录，可修改
+
+logging:
+  level:
+    com.terminal: DEBUG

@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Web SQL Console</title>
+<!--  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm/css/xterm.css" />-->
+  <link  rel="stylesheet" th:href="@{/css/xterm.css}" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: linear-gradient(135deg, #0a0e14 0%, #1a1e2a 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Fira Code', monospace;
+      padding: 20px;
+    }
+    .main-container {
+      width: 95%;
+      max-width: 1600px;
+      height: 90vh;
+      display: flex;
+      gap: 20px;
+    }
+    .db-panel {
+      width: 280px;
+      background: #1a1e2a;
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid #2a313c;
+      overflow-y: auto;
+    }
+    .db-panel h3 {
+      color: #61afef;
+      font-size: 0.9rem;
+      margin-bottom: 15px;
+      border-left: 3px solid #61afef;
+      padding-left: 10px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    .form-group label {
+      display: block;
+      color: #abb2bf;
+      font-size: 0.7rem;
+      margin-bottom: 5px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      background: #0c1018;
+      border: 1px solid #2a313c;
+      color: #dcdfe4;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none;
+      border-color: #61afef;
+    }
+    .connect-btn {
+      width: 100%;
+      background: #2c313a;
+      border: none;
+      color: #dcdfe4;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 10px;
+      font-family: monospace;
+    }
+    .connect-btn.connected {
+      background: #5fba7a;
+      color: white;
+    }
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 15px;
+      padding: 10px;
+      background: #0c1018;
+      border-radius: 8px;
+      font-size: 0.7rem;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #e06c75;
+    }
+    .status-dot.connected {
+      background: #5fba7a;
+    }
+    .terminal-panel {
+      flex: 1;
+      background: #1a1e2a;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #2a313c;
+    }
+    .terminal-header {
+      background: #11151c;
+      padding: 12px 20px;
+      border-bottom: 1px solid #2a313c;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .terminal-title {
+      color: #abb2bf;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    .back-btn {
+      background: #2c313a;
+      color: #dcdfe4;
+      border: none;
+      padding: 4px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: monospace;
+      font-size: 0.7rem;
+      text-decoration: none;
+    }
+    .back-btn:hover {
+      background: #3e4455;
+    }
+    .sql-hint {
+      background: #2c313a;
+      padding: 4px 10px;
+      border-radius: 30px;
+      font-size: 0.7rem;
+      color: #e5c07b;
+    }
+    .xterm-wrapper {
+      flex: 1;
+      padding: 8px;
+      background: #0c1018;
+    }
+    #terminal {
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="main-container">
+  <div class="db-panel">
+    <h3>🗄️ 数据库连接</h3>
+
+    <div class="form-group">
+      <label>数据库类型</label>
+      <select id="dbType">
+        <option value="mysql">MySQL</option>
+        <option value="goldendb">GoldenDB</option>
+        <option value="postgresql">PostgreSQL</option>
+        <option value="h2">H2 (内存)</option>
+        <option value="sqlserver">SQL Server</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label>主机地址</label>
+      <input type="text" id="host" placeholder="localhost" value="localhost">
+    </div>
+
+    <div class="form-group">
+      <label>端口</label>
+      <input type="text" id="port" placeholder="3306" value="3306">
+    </div>
+
+    <div class="form-group">
+      <label>数据库名</label>
+      <input type="text" id="database" placeholder="testdb" value="testdb">
+    </div>
+
+    <div class="form-group">
+      <label>用户名</label>
+      <input type="text" id="username" placeholder="root" value="root">
+    </div>
+
+    <div class="form-group">
+      <label>密码</label>
+      <input type="password" id="password" placeholder="密码">
+    </div>
+
+    <button class="connect-btn" id="connectBtn" onclick="toggleConnection()">
+      🔌 连接数据库
+    </button>
+
+    <div class="status-indicator">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">未连接</span>
+    </div>
+
+    <div style="margin-top: 20px; border-top: 1px solid #2a313c; padding-top: 15px;">
+      <h3>📝 SQL 提示</h3>
+      <div style="font-size: 0.7rem; color: #abb2bf; line-height: 1.6;">
+        • 输入 SQL 语句，回车执行<br>
+        • SELECT / INSERT / UPDATE / DELETE<br>
+        • 输入 help 查看帮助<br>
+        • 输入 clear 清屏<br>
+        • Ctrl+L 清屏 | Ctrl+C 取消
+      </div>
+    </div>
+  </div>
+
+  <div class="terminal-panel">
+    <div class="terminal-header">
+      <div class="terminal-title">
+        <span>🐘 SQL Console</span>
+        <button onclick="goToHome()" class="back-btn"><i class="fas fa-home"></i> 返回首页</button>
+      </div>
+      <div class="sql-hint">
+        ⚡ 输入 SQL 命令
+      </div>
+    </div>
+    <div class="xterm-wrapper">
+      <div id="terminal"></div>
+    </div>
+  </div>
+</div>
+
+<!--<script src="https://cdn.jsdelivr.net/npm/xterm/lib/xterm.js"></script>-->
+<!--<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit/lib/xterm-addon-fit.js"></script>-->
+<script th:src="@{/js/xterm-addon-fit.js}"></script>
+<script th:src="@{/js/xterm.js}"></script>
+
+<script>
+  let term = null;
+  let fitAddon = null;
+  let isConnected = false;
+  let currentLine = "";
+  // ========== 获取上下文路径（部署到外部Tomcat时自动适配） ==========
+  function getContextPath() {
+    var path = window.location.pathname;
+    var match = path.match(/^\/[^\/]*/);
+    return match ? match[0] : '';
+  }
+
+  var CTX = getContextPath();
+
+
+  function goToHome() {
+    window.location.href = CTX + '/';
+  }
+
+
+  function initTerminal() {
+    term = new Terminal({
+      cursorBlink: true,
+      cursorStyle: 'block',
+      fontSize: 13,
+      fontFamily: '"Fira Code", "Cascadia Code", monospace',
+      theme: {
+        background: '#0e1219',
+        foreground: '#dcdfe4',
+        cursor: '#528bff',
+        black: '#1e1f2c',
+        red: '#e06c75',
+        green: '#98c379',
+        yellow: '#e5c07b',
+        blue: '#61afef',
+        magenta: '#c678dd',
+        cyan: '#56b6c2',
+        white: '#abb2bf'
+      },
+      convertEol: true,
+      scrollback: 5000
+    });
+
+    fitAddon = new FitAddon.FitAddon();
+    term.loadAddon(fitAddon);
+    term.open(document.getElementById('terminal'));
+    fitAddon.fit();
+
+    window.addEventListener('resize', () => setTimeout(() => fitAddon.fit(), 50));
+
+    term.writeln('\x1b[32m╔════════════════════════════════════════╗\x1b[0m');
+    term.writeln('\x1b[32m║     Web SQL Console v1.0               ║\x1b[0m');
+    term.writeln('\x1b[32m║     在线数据库执行终端                  ║\x1b[0m');
+    term.writeln('\x1b[32m╚════════════════════════════════════════╝\x1b[0m');
+    term.writeln('');
+    term.writeln('\x1b[36m› 请在左侧配置数据库连接信息\x1b[0m');
+    term.writeln('\x1b[36m› 点击"连接数据库"按钮建立连接\x1b[0m');
+    term.writeln('');
+    term.write('\x1b[33mSQL>\x1b[0m ');
+
+    term.onData(handleUserInput);
+  }
+
+  function handleUserInput(data) {
+    if (!isConnected && data !== '\r') {
+      term.write(data);
+      return;
+    }
+
+    if (data === '\r') {
+      term.writeln('');
+      executeSQL(currentLine.trim());
+      currentLine = '';
+      return;
+    }
+
+    if (data === '\x7f') {
+      if (currentLine.length > 0) {
+        currentLine = currentLine.slice(0, -1);
+        term.write('\b \b');
+      }
+      return;
+    }
+
+    if (data === '\x03') {
+      currentLine = '';
+      term.writeln('^C');
+      term.write('\x1b[33mSQL>\x1b[0m ');
+      return;
+    }
+
+    if (data === '\x0c') {
+      term.clear();
+      term.write('\x1b[33mSQL>\x1b[0m ');
+      return;
+    }
+
+    currentLine += data;
+    term.write(data);
+  }
+
+  async function executeSQL(sql) {
+    if (!sql || sql.length === 0) {
+      term.write('\x1b[33mSQL>\x1b[0m ');
+      return;
+    }
+
+    if (sql.toLowerCase() === 'help') {
+      showHelp();
+      term.write('\x1b[33mSQL>\x1b[0m ');
+      return;
+    }
+
+    if (sql.toLowerCase() === 'clear') {
+      term.clear();
+      term.write('\x1b[33mSQL>\x1b[0m ');
+      return;
+    }
+
+    term.write('\x1b[90m[执行中...]\x1b[0m\r\n');
+
+    try {
+      const dbConfig = {
+        sql: sql,
+        dbType: document.getElementById('dbType').value,
+        host: document.getElementById('host').value,
+        port: document.getElementById('port').value,
+        database: document.getElementById('database').value,
+        username: document.getElementById('username').value,
+        password: document.getElementById('password').value
+      };
+
+      const response = await fetch(CTX+"/api/sql/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(dbConfig)
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        displayResult(result.data);
+      } else {
+        term.write('\x1b[31m[错误] ' + result.message + '\x1b[0m\r\n');
+      }
+    } catch (error) {
+      term.write('\x1b[31m[错误] 请求失败: ' + error.message + '\x1b[0m\r\n');
+    }
+
+    term.write('\x1b[33mSQL>\x1b[0m ');
+  }
+
+  function displayResult(data) {
+    if (!data) {
+      term.writeln('\x1b[32m✓ 执行成功\x1b[0m');
+      return;
+    }
+
+    if (data.affectedRows !== undefined) {
+      term.writeln('\x1b[32m✓ 执行成功，影响行数: ' + data.affectedRows + '\x1b[0m');
+      return;
+    }
+
+    if (data.columns && data.rows) {
+      const columns = data.columns;
+      const rows = data.rows;
+
+      if (rows.length === 0) {
+        term.writeln('\x1b[33m查询返回 0 行\x1b[0m');
+        return;
+      }
+
+      const colWidths = columns.map(col => {
+        let maxLen = col.length;
+        for (let row of rows) {
+          const val = row[col] !== null && row[col] !== undefined ? String(row[col]) : 'NULL';
+          maxLen = Math.max(maxLen, Math.min(val.length, 40));
+        }
+        return Math.min(maxLen, 40);
+      });
+
+      let headerLine = '┌' + colWidths.map(w => '─'.repeat(w + 2)).join('┬') + '┐';
+      term.writeln('\x1b[36m' + headerLine + '\x1b[0m');
+
+      let headerRow = '│';
+      for (let i = 0; i < columns.length; i++) {
+        headerRow += ' ' + columns[i].padEnd(colWidths[i]) + ' │';
+      }
+      term.writeln('\x1b[36m' + headerRow + '\x1b[0m');
+
+      let separator = '├' + colWidths.map(w => '─'.repeat(w + 2)).join('┼') + '┤';
+      term.writeln('\x1b[36m' + separator + '\x1b[0m');
+
+      for (let row of rows) {
+        let dataRow = '│';
+        for (let i = 0; i < columns.length; i++) {
+          let val = row[columns[i]];
+          if (val === null || val === undefined) val = 'NULL';
+          let displayVal = String(val);
+          if (displayVal.length > colWidths[i]) {
+            displayVal = displayVal.substring(0, colWidths[i] - 3) + '...';
+          }
+          dataRow += ' ' + displayVal.padEnd(colWidths[i]) + ' │';
+        }
+        term.writeln(dataRow);
+      }
+
+      let footerLine = '└' + colWidths.map(w => '─'.repeat(w + 2)).join('┴') + '┘';
+      term.writeln('\x1b[36m' + footerLine + '\x1b[0m');
+      term.writeln('\x1b[90m' + rows.length + ' 行返回\x1b[0m');
+    }
+  }
+
+  function showHelp() {
+    term.writeln('');
+    term.writeln('\x1b[36m╔════════════════════════════════════════════════════╗\x1b[0m');
+    term.writeln('\x1b[36m║                    SQL 帮助                      ║\x1b[0m');
+    term.writeln('\x1b[36m╠════════════════════════════════════════════════════╣\x1b[0m');
+    term.writeln('\x1b[33m║  SELECT * FROM table     查询数据                ║\x1b[0m');
+    term.writeln('\x1b[33m║  INSERT INTO ...         插入数据                ║\x1b[0m');
+    term.writeln('\x1b[33m║  UPDATE table SET ...     更新数据                ║\x1b[0m');
+    term.writeln('\x1b[33m║  DELETE FROM table        删除数据                ║\x1b[0m');
+    term.writeln('\x1b[33m║  CREATE TABLE ...         创建表                  ║\x1b[0m');
+    term.writeln('\x1b[33m║  DROP TABLE ...            删除表                  ║\x1b[0m');
+    term.writeln('\x1b[33m║  SHOW TABLES               显示所有表              ║\x1b[0m');
+    term.writeln('\x1b[36m║──────────────────────────────────────────────────║\x1b[0m');
+    term.writeln('\x1b[32m║  help                      显示本帮助              ║\x1b[0m');
+    term.writeln('\x1b[32m║  clear                     清屏                    ║\x1b[0m');
+    term.writeln('\x1b[32m║  Ctrl+C                    取消当前输入            ║\x1b[0m');
+    term.writeln('\x1b[32m║  Ctrl+L                    清屏                    ║\x1b[0m');
+    term.writeln('\x1b[36m╚════════════════════════════════════════════════════╝\x1b[0m');
+    term.writeln('');
+  }
+
+  async function toggleConnection() {
+    if (isConnected) {
+      isConnected = false;
+      document.getElementById('connectBtn').innerHTML = '🔌 连接数据库';
+      document.getElementById('connectBtn').classList.remove('connected');
+      document.getElementById('statusDot').classList.remove('connected');
+      document.getElementById('statusText').innerText = '未连接';
+      term.writeln('\x1b[31m[系统] 已断开数据库连接\x1b[0m');
+      term.write('\x1b[33mSQL>\x1b[0m ');
+    } else {
+      term.writeln('\x1b[90m[系统] 正在测试数据库连接...\x1b[0m');
+
+      try {
+        const dbConfig = {
+          dbType: document.getElementById('dbType').value,
+          host: document.getElementById('host').value,
+          port: document.getElementById('port').value,
+          database: document.getElementById('database').value,
+          username: document.getElementById('username').value,
+          password: document.getElementById('password').value
+        };
+
+        const response = await fetch(CTX+"/api/sql/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(dbConfig)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          isConnected = true;
+          document.getElementById('connectBtn').innerHTML = '🔌 断开连接';
+          document.getElementById('connectBtn').classList.add('connected');
+          document.getElementById('statusDot').classList.add('connected');
+          document.getElementById('statusText').innerText = '已连接 - ' + dbConfig.dbType;
+          term.writeln('\x1b[32m✓ 数据库连接成功！\x1b[0m');
+          term.write('\x1b[33mSQL>\x1b[0m ');
+        } else {
+          term.writeln('\x1b[31m✗ 连接失败: ' + result.message + '\x1b[0m');
+          term.write('\x1b[33mSQL>\x1b[0m ');
+        }
+      } catch (error) {
+        term.writeln('\x1b[31m✗ 连接失败: ' + error.message + '\x1b[0m');
+        term.write('\x1b[33mSQL>\x1b[0m ');
+      }
+    }
+  }
+
+  initTerminal();
+</script>
+</body>
+</html>

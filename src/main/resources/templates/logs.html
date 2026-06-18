@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日志查看器 - 实时日志监控</title>
+<!--    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">-->
+    <link rel="stylesheet" th:href="@{/css/all.min.css}">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(135deg, #0a0e14 0%, #1a1e2a 100%);
+            min-height: 100vh;
+            font-family: 'Fira Code', monospace;
+            padding: 20px;
+        }
+        .container { max-width: 1600px; margin: 0 auto; }
+        .header {
+            background: #1a1e2a;
+            border-radius: 20px;
+            padding: 15px 25px;
+            margin-bottom: 20px;
+            border: 1px solid #2a313c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .back-btn {
+            background: #2c313a;
+            color: #dcdfe4;
+            border: none;
+            padding: 6px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .main-content {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 20px;
+        }
+        .file-panel, .log-panel {
+            background: #1a1e2a;
+            border-radius: 16px;
+            border: 1px solid #2a313c;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .panel-header {
+            background: #11151c;
+            padding: 12px 15px;
+            border-bottom: 1px solid #2a313c;
+            color: #61afef;
+        }
+        .path-input-area {
+            padding: 12px;
+            background: #0c1018;
+            border-bottom: 1px solid #2a313c;
+            display: flex;
+            gap: 8px;
+        }
+        .path-input-area input {
+            flex: 1;
+            background: #1a1e2a;
+            border: 1px solid #2a313c;
+            color: #dcdfe4;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.75rem;
+        }
+        .path-input-area button {
+            background: #2c313a;
+            border: none;
+            color: #dcdfe4;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .path-input-area button.primary {
+            background: #61afef;
+            color: #fff;
+        }
+        .file-tree {
+            padding: 10px;
+            max-height: calc(100vh - 280px);
+            overflow-y: auto;
+            flex: 1;
+        }
+        .file-item {
+            padding: 8px 10px;
+            cursor: pointer;
+            color: #abb2bf;
+            font-size: 0.8rem;
+            border-radius: 6px;
+            margin: 2px 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .file-item:hover { background: #2c313a; }
+        .file-item.active { background: #2c313a; color: #61afef; }
+        .file-item.directory { color: #e5c07b; }
+        .toolbar {
+            padding: 10px 15px;
+            background: #0c1018;
+            border-bottom: 1px solid #2a313c;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .toolbar input, .toolbar select {
+            background: #1a1e2a;
+            border: 1px solid #2a313c;
+            color: #dcdfe4;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-family: monospace;
+        }
+        .toolbar button {
+            background: #2c313a;
+            border: none;
+            color: #dcdfe4;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .log-content {
+            padding: 15px;
+            font-family: monospace;
+            font-size: 0.75rem;
+            background: #0c1018;
+            min-height: 400px;
+            max-height: calc(100vh - 280px);
+            overflow-y: auto;
+            flex: 1;
+        }
+        .log-line {
+            padding: 3px 0;
+            border-bottom: 1px solid #1a1e2a;
+            white-space: pre-wrap;
+            word-break: break-all;
+            font-family: monospace;
+            font-size: 0.7rem;
+        }
+        .log-line:hover { background: #1a1e2a; }
+        .log-line.error { color: #e06c75; }
+        .log-line.warn { color: #e5c07b; }
+        .log-line.info { color: #98c379; }
+        .log-line.debug { color: #56b6c2; }
+        .line-number {
+            display: inline-block;
+            width: 50px;
+            color: #5c6370;
+            user-select: none;
+        }
+        .pagination {
+            padding: 10px 15px;
+            background: #0c1018;
+            border-top: 1px solid #2a313c;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+        }
+        .pagination button {
+            background: #2c313a;
+            border: none;
+            color: #dcdfe4;
+            padding: 5px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .breadcrumb {
+            padding: 8px 15px;
+            background: #0c1018;
+            font-size: 0.7rem;
+            color: #5c6370;
+            border-bottom: 1px solid #2a313c;
+        }
+        .breadcrumb span { cursor: pointer; color: #61afef; }
+        .breadcrumb span:hover { text-decoration: underline; }
+        .current-file {
+            font-size: 0.7rem;
+            color: #e5c07b;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h2 style="color:#61afef;"><i class="fas fa-file-alt"></i> 日志查看器</h2>
+        <button onclick="goToHome()" class="back-btn"><i class="fas fa-home"></i> 返回首页</button>
+    </div>
+
+    <div class="main-content">
+        <div class="file-panel">
+            <div class="panel-header"><i class="fas fa-folder"></i> 日志目录</div>
+            <div class="path-input-area">
+                <input type="text" id="pathInput" placeholder="输入目录路径，如: /var/log" value="/var/log">
+                <button onclick="browsePath()" class="primary"><i class="fas fa-folder-open"></i> 浏览</button>
+            </div>
+            <div class="breadcrumb" id="breadcrumb"></div>
+            <div class="file-tree" id="fileTree">
+                <div style="padding:20px;text-align:center;">输入路径后点击浏览</div>
+            </div>
+        </div>
+
+        <div class="log-panel">
+            <div class="panel-header">
+                <i class="fas fa-scroll"></i> 日志内容
+                <span class="current-file" id="currentFile"></span>
+            </div>
+            <div class="toolbar">
+                <input type="text" id="keywordInput" placeholder="关键词过滤..." style="width: 150px;">
+                <select id="levelSelect" style="width: 100px;">
+                    <option value="ALL">全部级别</option>
+                    <option value="ERROR">ERROR</option>
+                    <option value="WARN">WARN</option>
+                    <option value="INFO">INFO</option>
+                    <option value="DEBUG">DEBUG</option>
+                </select>
+                <select id="encodingSelect" style="width: 100px;">
+                    <option value="UTF-8">UTF-8</option>
+                    <option value="GBK">GBK</option>
+                    <option value="GB2312">GB2312</option>
+                    <option value="ISO-8859-1">ISO-8859-1</option>
+                </select>
+                <button onclick="searchLog()"><i class="fas fa-search"></i> 搜索</button>
+                <button onclick="loadLogContent()"><i class="fas fa-sync-alt"></i> 刷新</button>
+                <button onclick="downloadLog()"><i class="fas fa-download"></i> 下载</button>
+            </div>
+            <div class="log-content" id="logContent"></div>
+            <div class="pagination" id="pagination"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentFilePath = '';
+    let currentPage = 1;
+    let totalPages = 1;
+    let currentBasePath = '/var/log';
+
+    function getContextPath() {
+        var path = window.location.pathname;
+        var match = path.match(/^\/[^\/]*/);
+        return match ? match[0] : '';
+    }
+    var CTX = getContextPath();
+
+    function goToHome() { window.location.href = CTX + '/'; }
+
+    // 浏览路径
+    async function browsePath() {
+        const path = document.getElementById('pathInput').value.trim();
+        if (!path) return;
+        currentBasePath = path;
+        await loadFileTree('');
+    }
+
+    // 加载文件树
+    async function loadFileTree(subPath = '') {
+        try {
+            const url = `${CTX}/api/logs/files?path=${encodeURIComponent(subPath)}&basePath=${encodeURIComponent(currentBasePath)}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if (data.success) {
+                renderFileTree(data.data, data.currentPath);
+                renderBreadcrumb(data.currentPath);
+            } else {
+                showError(data.message);
+            }
+        } catch (error) {
+            showError('加载失败: ' + error.message);
+        }
+    }
+
+    function renderFileTree(files, currentPath) {
+        const container = document.getElementById('fileTree');
+        if (!files || files.length === 0) {
+            container.innerHTML = '<div style="padding:20px;text-align:center;">暂无文件或目录</div>';
+            return;
+        }
+
+        let html = '';
+        for (let f of files) {
+            const icon = f.isDirectory ? '<i class="fas fa-folder"></i>' :
+                (f.isLogFile ? '<i class="fas fa-file-alt"></i>' : '<i class="fas fa-file"></i>');
+            const cls = f.isDirectory ? 'directory' : '';
+            const onclick = f.isDirectory ?
+                `onclick="loadFileTree('${f.path}')"` :
+                `onclick="selectFile('${f.absolutePath}')"`;
+
+            html += `<div class="file-item ${cls}" ${onclick}>
+                        ${icon} ${f.name}
+                     </div>`;
+        }
+        container.innerHTML = html;
+    }
+
+    function renderBreadcrumb(currentPath) {
+        const container = document.getElementById('breadcrumb');
+        let html = `<span onclick="loadFileTree('')">${currentBasePath}</span>`;
+        if (currentPath) {
+            const parts = currentPath.split('/').filter(p => p);
+            let accumulated = '';
+            for (let part of parts) {
+                accumulated += (accumulated ? '/' : '') + part;
+                html += ` / <span onclick="loadFileTree('${accumulated}')">${part}</span>`;
+            }
+        }
+        container.innerHTML = html;
+    }
+
+    function selectFile(path) {
+        currentFilePath = path;
+        currentPage = 1;
+        const fileName = path.split('/').pop();
+        document.getElementById('currentFile').innerHTML = ` - ${fileName}`;
+        loadLogContent();
+    }
+
+    async function loadLogContent() {
+        if (!currentFilePath) {
+            document.getElementById('logContent').innerHTML = '<div style="padding:20px;text-align:center;">请选择一个日志文件</div>';
+            return;
+        }
+
+        const keyword = document.getElementById('keywordInput').value;
+        const level = document.getElementById('levelSelect').value;
+        const encoding = document.getElementById('encodingSelect').value;
+
+        try {
+            const url = `${CTX}/api/logs/read?path=${encodeURIComponent(currentFilePath)}&page=${currentPage}&pageSize=100&keyword=${encodeURIComponent(keyword)}&level=${level}&encoding=${encoding}`;
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (data.success) {
+                renderLogContent(data.lines || []);
+                totalPages = data.totalPages || 1;
+                renderPagination();
+            } else {
+                showError(data.error);
+            }
+        } catch (error) {
+            showError('加载失败: ' + error.message);
+        }
+    }
+
+    function renderLogContent(lines) {
+        const container = document.getElementById('logContent');
+        if (!lines || lines.length === 0) {
+            container.innerHTML = '<div style="padding:20px;text-align:center;">暂无日志</div>';
+            return;
+        }
+
+        let html = '';
+        for (let line of lines) {
+            let levelClass = '';
+            if (line.level === 'ERROR') levelClass = 'error';
+            else if (line.level === 'WARN') levelClass = 'warn';
+            else if (line.level === 'INFO') levelClass = 'info';
+            else if (line.level === 'DEBUG') levelClass = 'debug';
+
+            html += `<div class="log-line ${levelClass}">
+                        <span class="line-number">[${line.lineNumber}]</span>
+                        ${escapeHtml(line.content)}
+                    </div>`;
+        }
+        container.innerHTML = html;
+    }
+
+    function renderPagination() {
+        const container = document.getElementById('pagination');
+        if (totalPages <= 1) { container.innerHTML = ''; return; }
+
+        let html = `<button onclick="goToPage(1)">首页</button>`;
+        if (currentPage > 1) html += `<button onclick="goToPage(${currentPage-1})">上一页</button>`;
+        html += `<span style="color:#abb2bf;"> 第 ${currentPage} / ${totalPages} 页 </span>`;
+        if (currentPage < totalPages) html += `<button onclick="goToPage(${currentPage+1})">下一页</button>`;
+        html += `<button onclick="goToPage(${totalPages})">末页</button>`;
+        container.innerHTML = html;
+    }
+
+    function goToPage(page) {
+        currentPage = page;
+        loadLogContent();
+    }
+
+    function searchLog() {
+        currentPage = 1;
+        loadLogContent();
+    }
+
+    async function downloadLog() {
+        if (!currentFilePath) return;
+        window.open(`${CTX}/api/logs/download?path=${encodeURIComponent(currentFilePath)}`, '_blank');
+    }
+
+    function showError(msg) {
+        document.getElementById('logContent').innerHTML = `<div style="padding:20px;color:#e06c75;">${msg}</div>`;
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;');
+    }
+
+    // 初始化
+    loadFileTree('');
+</script>
+</body>
+</html>

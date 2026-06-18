@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSH Terminal - 远程终端</title>
+<!--    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm/css/xterm.css" />-->
+<!--    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">-->
+    <link rel="stylesheet" th:href="@{/css/xterm.css}" />
+    <link rel="stylesheet" th:href="@{/css/all.min.css}" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #0a0e14 0%, #1a1e2a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Fira Code', monospace;
+            padding: 20px;
+        }
+        .container {
+            width: 95%;
+            max-width: 1400px;
+            height: 90vh;
+            background: #1a1e2a;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid #2a313c;
+            display: flex;
+            flex-direction: column;
+        }
+        .header {
+            background: #11151c;
+            padding: 12px 25px;
+            border-bottom: 1px solid #2a313c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo {
+            color: #61afef;
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        .logo i {
+            margin-right: 10px;
+        }
+        .back-btn {
+            background: #2c313a;
+            color: #dcdfe4;
+            border: none;
+            padding: 6px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 0.85rem;
+        }
+        .back-btn:hover {
+            background: #3e4455;
+        }
+        .connect-panel {
+            background: #0c1018;
+            padding: 15px 25px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            border-bottom: 1px solid #2a313c;
+        }
+        .connect-panel input {
+            background: #1a1e2a;
+            border: 1px solid #2a313c;
+            color: #dcdfe4;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+        .connect-panel input:focus {
+            outline: none;
+            border-color: #61afef;
+        }
+        .connect-panel button {
+            background: #2c313a;
+            border: none;
+            color: #dcdfe4;
+            padding: 8px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        .connect-panel button.connect {
+            background: #5fba7a;
+            color: #fff;
+        }
+        .connect-panel button.connect:hover {
+            background: #4a9e62;
+        }
+        .connect-panel button.disconnect {
+            background: #e06c75;
+            color: #fff;
+        }
+        .connect-panel button.disconnect:hover {
+            background: #c05a67;
+        }
+        .status-bar {
+            background: #11151c;
+            padding: 8px 25px;
+            font-size: 0.7rem;
+            border-bottom: 1px solid #2a313c;
+            display: flex;
+            justify-content: space-between;
+        }
+        .status-connected {
+            color: #5fba7a;
+        }
+        .status-disconnected {
+            color: #e06c75;
+        }
+        .xterm-wrapper {
+            flex: 1;
+            padding: 10px;
+            background: #0c1018;
+            min-height: 0;
+            overflow: hidden;
+        }
+        #terminal {
+            width: 100%;
+            height: 100%;
+            border-radius: 12px;
+        }
+        .shortcuts {
+            background: #11151c;
+            padding: 8px 25px;
+            font-size: 0.65rem;
+            color: #5c6370;
+            border-top: 1px solid #2a313c;
+            display: flex;
+            gap: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo"><i class="fas fa-terminal"></i> SSH Remote Terminal</div>
+        <button onclick="goToHome()" class="back-btn"><i class="fas fa-home"></i> 返回首页</button>
+    </div>
+
+    <div class="connect-panel">
+        <input type="text" id="host" placeholder="主机地址" value="localhost">
+        <input type="text" id="port" placeholder="端口" value="22" style="width: 80px;">
+        <input type="text" id="username" placeholder="用户名" value="root">
+        <input type="password" id="password" placeholder="密码">
+        <button id="connectBtn" class="connect" onclick="connectSSH()"><i class="fas fa-plug"></i> 连接</button>
+        <button id="disconnectBtn" class="disconnect" onclick="disconnectSSH()" disabled><i class="fas fa-unlink"></i> 断开</button>
+    </div>
+
+    <div class="status-bar">
+        <span id="statusText"><i class="fas fa-circle" style="color: #e06c75; font-size: 8px;"></i> 未连接</span>
+        <span id="connectionInfo"></span>
+    </div>
+
+    <div class="xterm-wrapper">
+        <div id="terminal"></div>
+    </div>
+
+    <div class="shortcuts">
+        <span><i class="fas fa-keyboard"></i> 快捷键: Ctrl+C 中断 | Ctrl+D 退出 | Ctrl+L 清屏</span>
+        <span><i class="fas fa-info-circle"></i> 输入 exit 断开连接</span>
+    </div>
+</div>
+
+<script th:src="@{/js/xterm.js}"></script>
+<script th:src="@{/js/xterm-addon-fit.js}"></script>
+<script th:src="@{/js/xterm-addon-web-links.js}"></script>
+
+<script>
+    let term = null;
+    let fitAddon = null;
+    let ws = null;
+    let isConnected = false;
+    let resizeTimer = null;
+    let disconnectMessageShown = false;
+    let isDisconnecting = false;
+
+    function getContextPath() {
+        var path = window.location.pathname;
+        var match = path.match(/^\/[^\/]*/);
+        return match ? match[0] : '';
+    }
+    var CTX = getContextPath();
+
+    function goToHome() {
+        window.location.href = CTX + '/';
+    }
+
+    function getWebSocketUrl() {
+        var protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+        var host = window.location.host;
+        return protocol + host + CTX + "/ws/ssh";
+    }
+
+    function initTerminal() {
+        term = new Terminal({
+            cursorBlink: true,
+            cursorStyle: 'block',
+            fontSize: 13,
+            fontFamily: '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace',
+            theme: {
+                background: '#0e1219',
+                foreground: '#dcdfe4',
+                cursor: '#528bff',
+                black: '#1e1f2c',
+                red: '#e06c75',
+                green: '#98c379',
+                yellow: '#e5c07b',
+                blue: '#61afef',
+                magenta: '#c678dd',
+                cyan: '#56b6c2',
+                white: '#abb2bf'
+            },
+            // 关键配置：解决换行和 less 搜索乱码问题
+            convertEol: true,
+            scrollback: 10000,
+            lineHeight: 1.1,
+            disableStdin: false,
+            allowProposedApi: true
+        });
+
+        fitAddon = new FitAddon.FitAddon();
+        const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+
+        term.loadAddon(fitAddon);
+        term.loadAddon(webLinksAddon);
+        term.open(document.getElementById('terminal'));
+
+        function fitTerminal() {
+            fitAddon.fit();
+        }
+
+        function syncTerminalSize() {
+            fitTerminal();
+            if (isConnected && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send('__RESIZE__:' + term.cols + ':' + term.rows);
+            }
+        }
+
+        setTimeout(() => fitTerminal(), 100);
+
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => syncTerminalSize(), 50);
+        });
+
+        const resizeObserver = new ResizeObserver(() => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => syncTerminalSize(), 50);
+        });
+        resizeObserver.observe(document.querySelector('.xterm-wrapper'));
+
+        // 欢迎信息
+        term.writeln('\x1b[32m╔════════════════════════════════════════════════════════════╗\x1b[0m');
+        term.writeln('\x1b[32m║                    SSH Remote Terminal                     ║\x1b[0m');
+        term.writeln('\x1b[32m║              支持密码认证的 SSH 远程终端                    ║\x1b[0m');
+        term.writeln('\x1b[32m╚════════════════════════════════════════════════════════════╝\x1b[0m');
+        term.writeln('');
+        term.writeln('\x1b[36m› 请输入连接信息后点击"连接"按钮\x1b[0m');
+        term.writeln('\x1b[36m› 支持主机、端口、用户名、密码认证\x1b[0m');
+        term.writeln('\x1b[36m› 连接成功后即可执行远程命令\x1b[0m');
+        term.writeln('');
+
+        term.onData(handleUserInput);
+    }
+
+    function handleUserInput(data) {
+        if (!isConnected) return;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(data);
+        }
+    }
+
+    function connectSSH() {
+        var host = document.getElementById('host').value.trim();
+        var port = document.getElementById('port').value.trim();
+        var username = document.getElementById('username').value.trim();
+        var password = document.getElementById('password').value;
+
+        if (!host) {
+            term.writeln('\x1b[31m[错误] 请输入主机地址\x1b[0m');
+            return;
+        }
+        if (!username) {
+            term.writeln('\x1b[31m[错误] 请输入用户名\x1b[0m');
+            return;
+        }
+        if (!password) {
+            term.writeln('\x1b[31m[错误] 请输入密码\x1b[0m');
+            return;
+        }
+
+        term.writeln('\x1b[90m[系统] 正在连接 ' + username + '@' + host + ':' + port + ' ...\x1b[0m');
+
+        var wsUrl = getWebSocketUrl();
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = function() {
+            isConnected = true;
+            isDisconnecting = false;
+            disconnectMessageShown = false;
+            document.getElementById('connectBtn').disabled = true;
+            document.getElementById('disconnectBtn').disabled = false;
+            document.getElementById('statusText').innerHTML = '<i class="fas fa-circle" style="color: #5fba7a; font-size: 8px;"></i> 已连接 - ' + username + '@' + host;
+            document.getElementById('connectionInfo').innerHTML = '<i class="fas fa-server"></i> ' + host + ':' + port;
+
+            // 连接参数走首条消息，避免密码落在 URL、代理日志和浏览器历史里。
+            ws.send('__CONNECT__:' + JSON.stringify({
+                host: host,
+                port: port,
+                username: username,
+                password: password,
+                cols: term && term.cols ? term.cols : 120,
+                rows: term && term.rows ? term.rows : 30
+            }));
+        };
+
+        ws.onmessage = function(event) {
+            term.write(event.data);
+        };
+
+        ws.onclose = function() {
+            if (isConnected && !disconnectMessageShown) {
+                term.writeln('\r\n\x1b[33m[系统] SSH 连接已断开\x1b[0m\r\n');
+                disconnectMessageShown = true;
+            }
+            applyDisconnectedState();
+        };
+
+        ws.onerror = function(error) {
+            term.writeln('\r\n\x1b[31m[错误] WebSocket 连接错误\x1b[0m\r\n');
+        };
+    }
+
+    function disconnectSSH() {
+        if (isDisconnecting) {
+            return;
+        }
+
+        var statusText = document.getElementById('statusText');
+        var connectionInfo = document.getElementById('connectionInfo');
+        isDisconnecting = true;
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            disconnectMessageShown = true;
+            term.writeln('\r\n\x1b[33m[系统] 正在断开 SSH 连接...\x1b[0m\r\n');
+            ws.send('__DISCONNECT__');
+            setTimeout(function() {
+                if (ws && ws.readyState !== WebSocket.CLOSED) {
+                    ws.close();
+                }
+            }, 300);
+        } else if (ws) {
+            ws.close();
+        }
+        statusText.innerHTML = '<i class="fas fa-circle" style="color: #e06c75; font-size: 8px;"></i> 已断开';
+        connectionInfo.innerHTML = '<i class="fas fa-unlink"></i> 连接已关闭';
+    }
+
+    function applyDisconnectedState() {
+        ws = null;
+        isConnected = false;
+        isDisconnecting = false;
+        document.getElementById('connectBtn').disabled = false;
+        document.getElementById('disconnectBtn').disabled = true;
+        document.getElementById('statusText').innerHTML = '<i class="fas fa-circle" style="color: #e06c75; font-size: 8px;"></i> 已断开';
+        document.getElementById('connectionInfo').innerHTML = '<i class="fas fa-unlink"></i> 连接已关闭';
+    }
+
+    initTerminal();
+</script>
+</body>
+</html>

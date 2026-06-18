@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Linux Terminal</title>
+<!--    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm/css/xterm.css" />-->
+    <link rel="stylesheet" th:href="@{/css/xterm.css}" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #0a0e14;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: monospace;
+            padding: 20px;
+            overflow: hidden;
+        }
+        .terminal-container {
+            width: 90%;
+            max-width: 1200px;
+            height: 85vh;
+            background: #1a1e2a;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+        }
+        .terminal-header {
+            background: #11151c;
+            padding: 12px 20px;
+            border-bottom: 1px solid #2a313c;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .terminal-title {
+            color: #abb2bf;
+            font-size: 0.85rem;
+        }
+        .status {
+            color: #5fba7a;
+            font-size: 0.7rem;
+        }
+        .status.disconnected {
+            color: #e06c75;
+        }
+        .back-btn {
+            background: #2c313a;
+            color: #dcdfe4;
+            border: none;
+            padding: 4px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 0.7rem;
+        }
+        .back-btn:hover {
+            background: #3e4455;
+        }
+        .xterm-wrapper {
+            padding: 8px;
+            flex: 1;
+            min-height: 0;
+            background: #0c1018;
+            overflow: hidden;
+        }
+        #terminal {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body>
+<div class="terminal-container">
+    <div class="terminal-header">
+        <div class="terminal-title">
+            <span>🐧 Linux Terminal</span>
+            <button onclick="goToHome()" class="back-btn" style="margin-left: 15px;">← 返回首页</button>
+        </div>
+        <div class="status" id="status">● 连接中...</div>
+    </div>
+    <div class="xterm-wrapper">
+        <div id="terminal"></div>
+    </div>
+</div>
+
+<script th:src="@{/js/xterm.js}"></script>
+<script th:src="@{/js/xterm-addon-fit.js}"></script>
+<script th:src="@{/js/xterm-addon-web-links.js}"></script>
+<!--<script src="https://cdn.jsdelivr.net/npm/xterm/lib/xterm.js"></script>-->
+<!--<script src="https://cdn.jsdelivr.net/npm/xterm-addon-fit/lib/xterm-addon-fit.js"></script>-->
+<!--<script src="https://cdn.jsdelivr.net/npm/xterm-addon-web-links/lib/xterm-addon-web-links.js"></script>-->
+
+<script>
+    function getContextPath() {
+        var path = window.location.pathname;
+        var match = path.match(/^\/[^\/]*/);
+        return match ? match[0] : '';
+    }
+    var CTX = getContextPath();
+
+    function goToHome() {
+        window.location.href = CTX + '/';
+    }
+
+    let ws = null;
+    let resizeTimer = null;
+
+    // 优化终端配置，减少全屏命令显示错乱
+    const term = new Terminal({
+        cursorBlink: true,
+        cursorStyle: 'block',
+        fontSize: 14,
+        fontFamily: '"SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace',
+        theme: {
+            background: '#0e1219',
+            foreground: '#dcdfe4',
+            cursor: '#528bff',
+            black: '#1e1f2c',
+            red: '#e06c75',
+            green: '#98c379',
+            yellow: '#e5c07b',
+            blue: '#61afef',
+            magenta: '#c678dd',
+            cyan: '#56b6c2',
+            white: '#abb2bf'
+        },
+        convertEol: true,           // 后端输出大量只带 LF，需自动回到行首
+        scrollback: 10000,          // 增加滚动缓冲
+        lineHeight: 1.1,            // 更贴近终端默认行高
+        letterSpacing: 0,
+        disableStdin: false,
+        allowProposedApi: true
+    });
+
+    const fitAddon = new FitAddon.FitAddon();
+    const webLinksAddon = new WebLinksAddon.WebLinksAddon();
+
+    term.loadAddon(fitAddon);
+    term.loadAddon(webLinksAddon);
+    term.open(document.getElementById('terminal'));
+
+    function fitTerminal() {
+        fitAddon.fit();
+    }
+
+    function connectTerminal() {
+        if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+            return;
+        }
+
+        ws = new WebSocket(getWebSocketUrl());
+
+        ws.onopen = () => {
+            statusSpan.innerHTML = '● 已连接';
+            statusSpan.classList.remove('disconnected');
+            term.write('\x1b[32m✓ WebSocket 连接成功\r\n\x1b[0m');
+        };
+
+        ws.onmessage = (event) => {
+            // 直接写入，不做额外处理，保持原始输出
+            term.write(event.data);
+        };
+
+        ws.onclose = () => {
+            statusSpan.innerHTML = '● 已断开';
+            statusSpan.classList.add('disconnected');
+            term.write('\r\n\x1b[31m✗ 连接已断开，请刷新页面重连\x1b[0m\r\n');
+        };
+
+        ws.onerror = () => {
+            term.write('\r\n\x1b[31m✗ WebSocket 错误\x1b[0m\r\n');
+        };
+    }
+
+    function resizeTerminal() {
+        fitTerminal();
+
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send('__RESIZE__:' + term.cols + ':' + term.rows);
+        }
+    }
+
+    // 延迟执行 fit，确保容器已渲染后再建立连接
+    setTimeout(() => {
+        fitTerminal();
+        connectTerminal();
+    }, 100);
+
+    // 监听窗口大小变化，重新调整终端尺寸
+    window.addEventListener('resize', () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => resizeTerminal(), 50);
+    });
+
+    // 监听容器大小变化
+    const resizeObserver = new ResizeObserver(() => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => resizeTerminal(), 50);
+    });
+    resizeObserver.observe(document.querySelector('.xterm-wrapper'));
+
+    // 获取 WebSocket URL
+    function getWebSocketUrl() {
+        var protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+        var host = window.location.host;
+        var cols = term && term.cols ? term.cols : 120;
+        var rows = term && term.rows ? term.rows : 30;
+        var wsPath = CTX + "/ws/terminal";
+        return protocol + host + wsPath + "?cols=" + cols + "&rows=" + rows;
+    }
+
+    const statusSpan = document.getElementById('status');
+
+    term.onData(data => {
+        if (ws.readyState === WebSocket.OPEN) {
+            ws.send(data);
+        } else {
+            term.write('\r\n\x1b[33m[未连接]\x1b[0m');
+        }
+    });
+</script>
+</body>
+</html>

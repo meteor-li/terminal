@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Terminal - 首页</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: linear-gradient(135deg, #0a0e14 0%, #1a1e2a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Fira Code', monospace;
+            padding: 20px;
+        }
+        .container {
+            text-align: center;
+        }
+        h1 {
+            color: #61afef;
+            font-size: 3rem;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(97, 175, 239, 0.3);
+        }
+        .subtitle {
+            color: #abb2bf;
+            margin-bottom: 40px;
+            font-size: 0.9rem;
+        }
+        .user-info {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 20px;
+            gap: 15px;
+            align-items: center;
+        }
+        .logout-btn {
+            background: #e06c75;
+            color: white;
+            border: none;
+            padding: 6px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: monospace;
+        }
+        .cards {
+            display: flex;
+            gap: 25px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .card {
+            background: #1a1e2a;
+            border: 1px solid #2a313c;
+            border-radius: 20px;
+            padding: 30px 40px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            min-width: 200px;
+        }
+        .card:hover {
+            transform: translateY(-10px);
+            border-color: #61afef;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+        .card-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+        .card-title {
+            color: #dcdfe4;
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+        .card-desc {
+            color: #abb2bf;
+            font-size: 0.75rem;
+        }
+        a {
+            text-decoration: none;
+        }
+        .footer {
+            margin-top: 50px;
+            color: #5c6370;
+            font-size: 0.7rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div></div>
+        <div style="display: flex; gap: 15px; align-items: center;">
+            <span id="usernameDisplay" style="color: #5fba7a;"><i class="fas fa-user"></i></span>
+            <button onclick="logout()" class="logout-btn"><i class="fas fa-sign-out-alt"></i> 退出登录</button>
+        </div>
+    </div>
+
+    <h1>⚡ Web Terminal Platform</h1>
+    <div class="subtitle">专业级在线运维平台</div>
+
+    <div class="cards">
+        <a href="/terminal/terminal" class="card">
+            <div class="card-icon">🐧</div>
+            <div class="card-title">Linux 终端</div>
+            <div class="card-desc">完整的 Bash 命令行体验</div>
+        </a>
+        <a href="/terminal/ssh" class="card">
+            <div class="card-icon">🔐</div>
+            <div class="card-title">SSH 终端</div>
+            <div class="card-desc">远程服务器 SSH 连接管理</div>
+        </a>
+        <a href="/terminal/sftp" class="card">
+            <div class="card-icon">☁️</div>
+            <div class="card-title">远程 SFTP</div>
+            <div class="card-desc">远程服务器文件管理</div>
+        </a>
+        <a href="/terminal/sql" class="card">
+            <div class="card-icon">🗄️</div>
+            <div class="card-title">SQL 控制台</div>
+            <div class="card-desc">多数据库 SQL 执行工具</div>
+        </a>
+        <a href="/terminal/file" class="card">
+            <div class="card-icon">📁</div>
+            <div class="card-title">文件服务器</div>
+            <div class="card-desc">文件上传、下载、压缩管理</div>
+        </a>
+        <a href="/terminal/proxy" class="card">
+            <div class="card-icon">🌐</div>
+            <div class="card-title">端口代理</div>
+            <div class="card-desc">端口转发、SSH 隧道</div>
+        </a>
+        <a href="/terminal/monitor" class="card">
+            <div class="card-icon">📊</div>
+            <div class="card-title">监控仪表盘</div>
+            <div class="card-desc">服务器实时性能监控</div>
+        </a>
+        <a href="/terminal/logs" class="card">
+            <div class="card-icon">📜</div>
+            <div class="card-title">日志查看器</div>
+            <div class="card-desc">实时日志查看和搜索</div>
+        </a>
+    </div>
+
+    <div class="footer">
+        Web Terminal Platform v1.0 | 安全运维终端
+    </div>
+</div>
+
+<script>
+    function getContextPath() {
+        var path = window.location.pathname;
+        var match = path.match(/^\/[^\/]*/);
+        return match ? match[0] : '';
+    }
+    var CTX = getContextPath();
+
+    async function checkLogin() {
+        try {
+            var response = await fetch(CTX + '/api/auth/check');
+            var result = await response.json();
+            if (!result.isLogin) {
+                window.location.href = CTX + '/login';
+            } else {
+                document.getElementById('usernameDisplay').innerHTML = '<i class="fas fa-user"></i> ' + result.username;
+            }
+        } catch (error) {
+            window.location.href = CTX + '/login.html';
+        }
+    }
+
+    async function logout() {
+        await fetch(CTX + '/api/auth/logout', { method: 'POST' });
+        window.location.href = CTX + '/login';
+    }
+
+    checkLogin();
+</script>
+</body>
+</html>

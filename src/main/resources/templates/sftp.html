@@ -1162,7 +1162,9 @@
     }
 
     function closeModal(modalId) {
-        document.getElementById(modalId).style.display = 'none';
+        var el = document.getElementById(modalId);
+        el.classList.remove('active');
+        el.style.removeProperty('display');
     }
 
     function escapeHtml(str) {

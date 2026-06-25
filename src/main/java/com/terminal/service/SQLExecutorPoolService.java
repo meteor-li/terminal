@@ -2,6 +2,7 @@ package com.terminal.service;
 
 import com.terminal.dto.ExportRequest;
 import com.terminal.dto.SQLRequest;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -12,6 +13,7 @@ import java.util.*;
 import java.util.Date;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class SQLExecutorPoolService {
 
@@ -84,6 +86,7 @@ public class SQLExecutorPoolService {
                 result.put("data", data);
             }
         } catch (Exception e) {
+            log.error("executeSQL e:{}",e);
             result.put("success", false);
             result.put("message", e.getMessage());
         } finally {
@@ -107,6 +110,7 @@ public class SQLExecutorPoolService {
             );
             return conn != null && !conn.isClosed() && conn.isValid(3);
         } catch (Exception e) {
+            log.error("testConnection e:{}",e);
             return false;
         } finally {
             closeQuietly(conn);

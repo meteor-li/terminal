@@ -50,10 +50,13 @@ public class ConnectionPoolManager {
         );
 
         return dataSourceMap.computeIfAbsent(poolKey, key -> {
+            log.info("创建数据库连接池: dbType={}, host={}, port={}, database={}, user={}",
+                    dbType, host, port, database, username);
             HikariConfig config = new HikariConfig();
 
             // 设置 JDBC URL
             String jdbcUrl = getJdbcUrl(dbType, host, port, database);
+            log.info("JDBC URL: {}", jdbcUrl);
             config.setJdbcUrl(jdbcUrl);
             config.setUsername(username);
             config.setPassword(password);
@@ -74,7 +77,15 @@ public class ConnectionPoolManager {
             config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
             config.addDataSourceProperty("useServerPrepStmts", "true");
 
-            return new HikariDataSource(config);
+            try {
+                HikariDataSource ds = new HikariDataSource(config);
+                log.info("连接池创建成功: {}", poolKey);
+                return ds;
+            } catch (Exception e) {
+                log.error("创建连接池失败: dbType={}, host={}, port={}, database={}, 错误={}",
+                        dbType, host, port, database, e.getMessage(), e);
+                throw new RuntimeException("创建数据库连接池失败: " + e.getMessage(), e);
+            }
         });
     }
 
@@ -83,8 +94,21 @@ public class ConnectionPoolManager {
      */
     public Connection getConnection(String dbType, String host, String port,
                                     String database, String username, String password) throws SQLException {
-        HikariDataSource dataSource = getDataSource(dbType, host, port, database, username, password);
-        return dataSource.getConnection();
+        try {
+            HikariDataSource dataSource = getDataSource(dbType, host, port, database, username, password);
+            Connection conn = dataSource.getConnection();
+            log.debug("成功获取数据库连接: dbType={}, host={}, port={}, database={}",
+                    dbType, host, port, database);
+            return conn;
+        } catch (SQLException e) {
+            log.error("获取数据库连接失败: dbType={}, host={}, port={}, database={}, user={}, SQLState={}, ErrorCode={}, 错误={}",
+                    dbType, host, port, database, username, e.getSQLState(), e.getErrorCode(), e.getMessage(), e);
+            throw e;
+        } catch (RuntimeException e) {
+            log.error("获取数据库连接失败(运行时异常): dbType={}, host={}, port={}, database={}, user={}, 错误={}",
+                    dbType, host, port, database, username, e.getMessage(), e);
+            throw new SQLException("获取数据库连接失败: " + e.getMessage(), e);
+        }
     }
 
     public void closeAllPools() {
@@ -110,9 +134,24 @@ public class ConnectionPoolManager {
     private String getJdbcUrl(String dbType, String host, String port, String database) {
         switch (dbType.toLowerCase()) {
             case "mysql":
+                // MySQL 8.x 默认驱动，兼容 MySQL 5.7
                 return "jdbc:mysql://" + host + ":" + port + "/" + database
-                        + "?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
-                        + "&useUnicode=true&characterEncoding=utf-8";
+                        + "?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+                        + "&useUnicode=true&characterEncoding=utf-8"
+                        + "&zeroDateTimeBehavior=convertToNull"
+                        + "&connectTimeout=10000&socketTimeout=60000"
+                        + "&useAffectedRows=true"
+                        + "&rewriteBatchedStatements=true";
+            case "mysql5":
+                // MySQL 5.7 专用配置，兼容旧版行为
+                return "jdbc:mysql://" + host + ":" + port + "/" + database
+                        + "?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+                        + "&useUnicode=true&characterEncoding=utf-8"
+                        + "&zeroDateTimeBehavior=convertToNull"
+                        + "&connectTimeout=10000&socketTimeout=60000"
+                        + "&useAffectedRows=true"
+                        + "&useLegacyDatetimeCode=false"
+                        + "&tinyInt1isBit=false";
             case "goldendb":
                 return "jdbc:goldendb://" + host + ":" + port + "/" + database
                         + "?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
@@ -133,6 +172,7 @@ public class ConnectionPoolManager {
     private String getDriverClass(String dbType) {
         switch (dbType.toLowerCase()) {
             case "mysql":
+            case "mysql5":
                 return "com.mysql.cj.jdbc.Driver";
             case "goldendb":
                 return "com.goldendb.jdbc.Driver";

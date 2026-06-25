@@ -3,6 +3,7 @@ package com.terminal.controller;
 import com.jcraft.jsch.*;
 import com.terminal.service.SftpFileService;
 import com.terminal.service.SftpSessionService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
@@ -16,7 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-
+@Slf4j()
 @RestController
 @RequestMapping("/api/sftp")
 @CrossOrigin(origins = "*")
@@ -103,6 +104,7 @@ public class SFTPController {
             result.put("tempDir", tempDir);
             result.put("chunkSize", CHUNK_SIZE / 1024 / 1024 + "MB");
         } catch (Exception e) {
+            log.error("connect e:{}",e);
             result.put("success", false);
             result.put("message", e.getMessage());
         }
@@ -138,6 +140,7 @@ public class SFTPController {
             result.put("data", fileList);
             result.put("currentPath", path);
         } catch (Exception e) {
+            log.error("list e:{}",e);
             result.put("success", false);
             result.put("message", e.getMessage());
         }
@@ -216,7 +219,7 @@ public class SFTPController {
             outputStream.flush();
 
         } catch (Exception e) {
-            e.printStackTrace();
+            log.error("download e:{}",e);
             response.setStatus(500);
             try {
                 response.getWriter().write("{\"success\":false,\"message\":\"" + e.getMessage() + "\"}");
@@ -270,6 +273,7 @@ public class SFTPController {
             result.put("fileName", file.getOriginalFilename());
 
         } catch (Exception e) {
+            log.error("upload e:{}",e);
             result.put("success", false);
             result.put("message", e.getMessage());
         } finally {
@@ -299,6 +303,7 @@ public class SFTPController {
             result.put("success", true);
             result.put("message", "删除成功");
         } catch (Exception e) {
+            log.error("delete e:{}",e);
             result.put("success", false);
             result.put("message", e.getMessage());
         }
@@ -319,6 +324,7 @@ public class SFTPController {
             result.put("success", true);
             result.put("message", "重命名成功");
         } catch (Exception e) {
+            log.error("rename e:{}",e);
             result.put("success", false);
             result.put("message", e.getMessage());
         }
@@ -341,6 +347,7 @@ public class SFTPController {
             result.put("success", true);
             result.put("message", "目录创建成功");
         } catch (Exception e) {
+            log.error("mkdir e:{}",e);
             result.put("success", false);
             result.put("message", e.getMessage());
         }

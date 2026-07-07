@@ -45,8 +45,8 @@ spring:
 
 # 用户配置
 auth:
-  username: admin
-  password: BJCM@2024!
+  username:
+  password:
   session-timeout: 3600 # Session 超时时间（秒），默认1小时
 
 # SFTP 配置（所有参数都可配置）
@@ -56,6 +56,10 @@ sftp:
   keep-alive-interval: 30                # 保活心跳：30秒，每 30 秒发送一次心跳包，保持连接活跃
   keep-alive-count-max: 10               # 最大失败次数：10次，连续 10 次心跳失败（300秒 = 5分钟）后断开连接
   temp-dir: ${java.io.tmpdir}/sftp_temp  # 临时目录
+
+# SSH 终端配置
+ssh:
+  connection-timeout: 60000              # 连接超时：60秒，终端 SSH 会话和 shell channel 共用该超时
 
 # 文件存储配置
 file:

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jcraft.jsch.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -22,6 +23,9 @@ public class SSHWebSocketHandler extends TextWebSocketHandler {
 
     private static final Logger logger = LoggerFactory.getLogger(SSHWebSocketHandler.class);
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    @Value("${ssh.connection-timeout:${sftp.connection-timeout:60000}}")
+    private int connectionTimeout;
 
     private final Map<String, Session> sshSessions = new ConcurrentHashMap<>();
     private final Map<String, ChannelShell> channels = new ConcurrentHashMap<>();
@@ -157,13 +161,14 @@ public class SSHWebSocketHandler extends TextWebSocketHandler {
             sshSession.setConfig("StrictHostKeyChecking", "no");
             sshSession.setConfig("ServerAliveInterval", "30");
             sshSession.setConfig("ServerAliveCountMax", "10");
-            sshSession.connect(30000);
+            sshSession.setTimeout(connectionTimeout);
+            sshSession.connect(connectionTimeout);
 
             ChannelShell channel = (ChannelShell) sshSession.openChannel("shell");
             channel.setPty(true);
             channel.setPtyType("xterm-256color", cols, rows, cols * 8, rows * 16);
             channel.setPtySize(cols, rows, cols * 8, rows * 16);
-            channel.connect();
+            channel.connect(connectionTimeout);
 
             InputStream in = channel.getInputStream();
             OutputStream out = channel.getOutputStream();
